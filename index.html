@@ -363,7 +363,7 @@
     .ea-header {
       display: grid;
       grid-template-columns: 50mm 1fr 56mm;
-      align-items: start;
+      align-items: end;
       column-gap: 4mm;
       margin-bottom: 2.2mm;
     }
@@ -379,16 +379,20 @@
       margin-bottom: 3.5mm;
     }
 
-    .ea-h-row {
+    .ea-h-left-row {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 2mm;
+      width: 100%;
     }
 
-    .ea-h-row label {
+    .ea-h-left-lbl {
+      flex: 1;
       font-size: 7.2pt;
-      white-space: nowrap;
+      text-align: left;
+    }
+
+    .ea-h-left-box {
+      width: 30mm;
     }
 
     .ea-h-center {
@@ -396,7 +400,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 1mm;
+      gap: 0.3mm;
     }
 
     .ea-h-malaysia {
@@ -412,16 +416,14 @@
 
     .ea-h-penyata {
       font-size: 7.6pt;
-      margin-top: 0.5mm;
     }
 
     .ea-h-tahun {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 2mm;
+      gap: 1.5mm;
       font-size: 7.4pt;
-      margin-top: 0.5mm;
     }
 
     .ea-h-right {
@@ -1306,13 +1308,15 @@
           <div class="ea-header">
             <div class="ea-h-left">
               <div class="ea-form-code">(C.P.8A - Pin. 2022)</div>
-              <div class="ea-h-row">
-                <label>No. Siri</label>
-                ${f('emp', 'no_siri', '', 'width: 30mm;')}
-              </div>
-              <div class="ea-h-row">
-                <label>No. Majikan E</label>
-                ${f('company', 'no_majikan', '', 'width: 30mm;')}
+              <div style="display: flex; flex-direction: column; gap: 0;">
+                <div class="ea-h-left-row">
+                  <span class="ea-h-left-lbl">No. Siri</span>
+                  ${f('emp', 'no_siri', 'ea-h-left-box', '')}
+                </div>
+                <div class="ea-h-left-row" style="margin-top: -0.75pt;">
+                  <span class="ea-h-left-lbl">No. Majikan E</span>
+                  ${f('company', 'no_majikan', 'ea-h-left-box', '')}
+                </div>
               </div>
             </div>
 
@@ -1390,8 +1394,8 @@
               </div>
 
               <!-- Row 8/9 Title -->
-              <div style="line-height: 1.25;">8.&nbsp;&nbsp;Bilangan anak yang layak</div>
-              <div style="font-weight: normal; line-height: 1.25; margin-bottom: 0.5mm;">9.&nbsp;&nbsp;Jika bekerja tidak genap setahun, nyatakan:</div>
+              <div style="line-height: 1.15;">8.&nbsp;&nbsp;Bilangan anak yang layak</div>
+              <div style="font-weight: normal; line-height: 1.15;">9.&nbsp;&nbsp;Jika bekerja tidak genap setahun, nyatakan:</div>
 
               <!-- Row 8 / (a) -->
               <div class="ea-a-field" style="display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 72mm; min-height: 4.2mm;">
