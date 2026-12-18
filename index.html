@@ -1,0 +1,2411 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Borang EA (C.P.8A - Pin. 2022) 批量制作工具</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #eef2f6;
+      --surface: #ffffff;
+      --border: #d5dce4;
+      --ink: #17202a;
+      --muted: #5b6776;
+      --brand: #1b4f72;
+      --brand-hover: #15405d;
+      --brand-ink: #ffffff;
+      --ea-blue: #C0E6F5;
+      --ea-border: #000000;
+      --danger: #b91c1c;
+      --radius: 8px;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+      --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", Helvetica, Arial, sans-serif;
+      --font-ea: Arial, Helvetica, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-ui);
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.45;
+    }
+
+    /* ===== App Shell ===== */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+      padding: 10px 16px;
+    }
+
+    .header-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .app-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--brand);
+      margin: 0;
+      white-space: nowrap;
+    }
+
+    .company-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .divider {
+      width: 1px;
+      height: 24px;
+      background: var(--border);
+      margin: 0 2px;
+    }
+
+    /* Controls */
+    .btn {
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn:hover { background: #f3f6f9; border-color: #b8c4d0; }
+    .btn:active { background: #e6ecf2; }
+    .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: var(--brand-ink);
+    }
+    .btn-primary:hover { background: var(--brand-hover); border-color: var(--brand-hover); }
+
+    .btn-danger {
+      color: var(--danger);
+      border-color: #fecaca;
+      background: #fff;
+    }
+    .btn-danger:hover { background: #fef2f2; border-color: #f87171; }
+
+    .btn-sm { padding: 5px 9px; font-size: 12px; }
+
+    .select-ui {
+      font: inherit;
+      font-size: 13px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      min-width: 140px;
+    }
+    .select-ui:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+
+    /* ===== Main Workspace ===== */
+    .workspace {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (min-width: 1080px) {
+      .workspace {
+        grid-template-columns: 280px 1fr;
+      }
+    }
+
+    /* Sidebar: Employee List */
+    .sidebar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 96px);
+      position: sticky;
+      top: 72px;
+    }
+
+    .sidebar-head {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sidebar-head h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .sidebar-sub {
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+      background: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .emp-list {
+      overflow-y: auto;
+      flex: 1;
+      padding: 6px;
+    }
+
+    .emp-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    .emp-item:hover { background: #f3f6f9; }
+    .emp-item.active {
+      background: #e6f4fa;
+      border-color: #7cc4e2;
+    }
+
+    .emp-item input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .emp-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .emp-name {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .emp-meta {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .emp-del {
+      background: none;
+      border: none;
+      color: #94a3b8;
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 4px;
+      font-size: 14px;
+      line-height: 1;
+    }
+    .emp-del:hover { color: var(--danger); background: #fee2e2; }
+
+    .empty-state {
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .empty-state p { margin: 0 0 12px; }
+
+    /* Editor Stage */
+    .stage-wrap {
+      overflow-x: auto;
+      padding-bottom: 24px;
+    }
+
+    .stage-note {
+      max-width: 210mm;
+      margin: 0 auto 10px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* =====================================================================
+       EXACT OFFICIAL BORANG EA (C.P.8A - Pin. 2022) A4 SHEET
+       Dimensions: 210mm x 297mm (794px x 1123px at 96dpi)
+       ===================================================================== */
+    .ea-page {
+      width: 210mm;
+      height: 297mm;
+      margin: 0 auto;
+      background: #ffffff;
+      color: #000000;
+      font-family: var(--font-ea);
+      font-size: 7.3pt;
+      line-height: 1.18;
+      padding: 6.5mm 10.5mm 6.5mm 10.5mm;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.14);
+      position: relative;
+      overflow: hidden;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* Blue fillable boxes */
+    .ea-box {
+      background-color: #C0E6F5;
+      border: 0.75pt solid #000000;
+      border-radius: 0 !important;
+      height: 4.1mm;
+      font-family: var(--font-ea);
+      font-size: 7.5pt;
+      color: #000000;
+      padding: 0 3px;
+      outline: none;
+      display: inline-flex;
+      align-items: center;
+      vertical-align: middle;
+    }
+
+    input.ea-box {
+      display: inline-block;
+      line-height: 3.8mm;
+    }
+
+    input.ea-box:focus {
+      background-color: #d9f1fb;
+      box-shadow: inset 0 0 0 1px #1b4f72;
+    }
+
+    .ea-box.num {
+      text-align: right;
+      justify-content: flex-end;
+      font-variant-numeric: tabular-nums;
+      width: 31mm;
+      flex-shrink: 0;
+    }
+
+    .ea-box.total-box {
+      border: 1.4pt solid #000000;
+      font-weight: 700;
+      font-size: 8.2pt;
+    }
+
+    /* Header Section */
+    .ea-header {
+      display: grid;
+      grid-template-columns: 50mm 1fr 56mm;
+      align-items: start;
+      column-gap: 4mm;
+      margin-bottom: 2.2mm;
+    }
+
+    .ea-h-left {
+      display: flex;
+      flex-direction: column;
+      gap: 1.2mm;
+    }
+
+    .ea-form-code {
+      font-size: 7.2pt;
+      margin-bottom: 3.5mm;
+    }
+
+    .ea-h-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 2mm;
+    }
+
+    .ea-h-row label {
+      font-size: 7.2pt;
+      white-space: nowrap;
+    }
+
+    .ea-h-center {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1mm;
+    }
+
+    .ea-h-malaysia {
+      font-size: 7.8pt;
+      letter-spacing: 0.3px;
+    }
+
+    .ea-h-cukai {
+      font-size: 9pt;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .ea-h-penyata {
+      font-size: 7.6pt;
+      margin-top: 0.5mm;
+    }
+
+    .ea-h-tahun {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2mm;
+      font-size: 7.4pt;
+      margin-top: 0.5mm;
+    }
+
+    .ea-h-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 1mm;
+    }
+
+    .ea-swasta-row {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 3mm;
+      width: 100%;
+    }
+
+    .ea-swasta-badge {
+      background: #000000;
+      color: #ffffff;
+      font-size: 7.2pt;
+      font-weight: 700;
+      padding: 1.2mm 3.5mm;
+      white-space: nowrap;
+    }
+
+    .ea-big-ea {
+      font-size: 16pt;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: 0.5px;
+    }
+
+    .ea-h-right-form {
+      width: 56mm;
+      display: flex;
+      flex-direction: column;
+      margin-top: 0.5mm;
+    }
+
+    .ea-tin-label {
+      font-size: 7pt;
+      text-align: left;
+      width: 100%;
+      margin-bottom: 0.4mm;
+    }
+
+    .ea-tin-box {
+      width: 100%;
+    }
+
+    .ea-caw-row {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      margin-top: -0.75pt;
+    }
+
+    .ea-caw-box {
+      width: 31mm;
+    }
+
+    /* Full-width Black Notice Banner */
+    .ea-banner {
+      background: #000000;
+      color: #ffffff;
+      font-size: 7.8pt;
+      font-weight: 700;
+      padding: 1.4mm 2.5mm;
+      letter-spacing: 0.15px;
+      margin-bottom: 2.8mm;
+    }
+
+    /* Section Header */
+    .ea-sec-head {
+      display: flex;
+      align-items: center;
+      gap: 2mm;
+      margin-top: 1.8mm;
+      margin-bottom: 0.8mm;
+    }
+
+    .ea-sec-head.sec-b {
+      align-items: stretch;
+    }
+
+    .ea-sec-badge {
+      background: #000000;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 8pt;
+      width: 4.5mm;
+      min-height: 4.2mm;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .ea-sec-title {
+      font-weight: 700;
+      font-size: 7.5pt;
+      line-height: 1.25;
+    }
+
+    .ea-sec-sub {
+      font-weight: 700;
+      font-size: 7.1pt;
+    }
+
+    .ea-sec-rm {
+      margin-left: auto;
+      width: 31mm;
+      text-align: center;
+      font-weight: 700;
+      font-size: 7.6pt;
+      align-self: flex-end;
+    }
+
+    /* Section A Layout */
+    .ea-a-body {
+      padding-left: 5.5mm;
+    }
+
+    .ea-a-row1 {
+      display: flex;
+      align-items: center;
+      gap: 2mm;
+      margin-bottom: 1.4mm;
+    }
+
+    .ea-a-grid {
+      display: grid;
+      grid-template-columns: 1fr 78mm;
+      column-gap: 5mm;
+      row-gap: 0.5mm;
+    }
+
+    .ea-a-field {
+      display: flex;
+      align-items: center;
+      gap: 2mm;
+      min-height: 4.2mm;
+    }
+
+    .ea-a-field .lbl {
+      flex-shrink: 0;
+    }
+
+    .ea-a-field .lbl-left {
+      width: 24mm;
+      flex-shrink: 0;
+    }
+
+    .ea-a-field .lbl-right {
+      width: 37mm;
+      flex-shrink: 0;
+    }
+
+    .ea-a-anak-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 2mm;
+      margin-top: 0.6mm;
+    }
+
+    .ea-a-anak-lbl {
+      width: 35mm;
+      flex-shrink: 0;
+      line-height: 1.25;
+    }
+
+    /* Section B, C, D, E, F rows */
+    .ea-body {
+      padding-left: 5.5mm;
+    }
+
+    .ea-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 2mm;
+      min-height: 4.3mm;
+      margin-bottom: 0.3mm;
+    }
+
+    .ea-line-left {
+      display: flex;
+      align-items: center;
+      flex: 1;
+      min-width: 0;
+      gap: 1.5mm;
+    }
+
+    .ea-num {
+      width: 4.5mm;
+      flex-shrink: 0;
+    }
+
+    .ea-sub {
+      width: 5.5mm;
+      flex-shrink: 0;
+    }
+
+    .ea-rm-inline {
+      font-size: 7.4pt;
+      margin-right: 1.5mm;
+      flex-shrink: 0;
+    }
+
+    /* Footer */
+    .ea-footer {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 6mm;
+      margin-top: 3mm;
+    }
+
+    .ea-tarikh-wrap {
+      display: flex;
+      align-items: center;
+      gap: 2.5mm;
+      padding-bottom: 2mm;
+    }
+
+    .ea-employer-box {
+      border: 0.75pt solid #000000;
+      padding: 2.2mm 4mm 2.2mm 3.5mm;
+      width: 120mm;
+      display: flex;
+      flex-direction: column;
+      gap: 1.2mm;
+    }
+
+    .ea-emp-row {
+      display: flex;
+      align-items: center;
+      gap: 3mm;
+    }
+
+    .ea-emp-row.addr-row {
+      align-items: flex-start;
+    }
+
+    .ea-emp-lbl {
+      width: 34mm;
+      flex-shrink: 0;
+      font-size: 7.3pt;
+    }
+
+    .ea-addr-stack {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ea-addr-stack .ea-box {
+      width: 100%;
+      border-bottom: none;
+    }
+
+    .ea-addr-stack .ea-box:last-child {
+      border-bottom: 0.75pt solid #000000;
+    }
+
+    /* ===== Modals & Loading Overlay ===== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      border-radius: 10px;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.22);
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+    }
+
+    .modal-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-head h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 12px;
+    }
+    @media (max-width: 520px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .field.full { grid-column: 1 / -1; }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .field input {
+      font: inherit;
+      font-size: 13px;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--ink);
+    }
+    .field input:focus {
+      outline: 2px solid var(--brand);
+      border-color: var(--brand);
+    }
+
+    .modal-foot {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #f8fafc;
+    }
+
+    .modal-foot-right {
+      display: flex;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .inline-msg {
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      background: #fef2f2;
+      color: var(--danger);
+      border: 1px solid #fecaca;
+      display: none;
+    }
+    .inline-msg.show { display: block; }
+
+    .loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .loading-overlay.open { display: flex; }
+    .loading-card {
+      background: #1e293b;
+      padding: 20px 28px;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+      text-align: center;
+    }
+
+    /* Hidden Print & PDF Stage */
+    #print-stage {
+      display: none;
+    }
+
+    #pdf-render-stage {
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    /* ===== Print Rules: Exact Single A4 Page Per Employee ===== */
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+
+    @media print {
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        width: 210mm;
+      }
+
+      .app-header,
+      .workspace,
+      .modal-backdrop,
+      .loading-overlay,
+      #pdf-render-stage {
+        display: none !important;
+      }
+
+      #print-stage {
+        display: block !important;
+      }
+
+      #print-stage .ea-page {
+        width: 210mm !important;
+        height: 297mm !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        page-break-after: always;
+        break-after: page;
+        break-inside: avoid;
+      }
+
+      #print-stage .ea-page:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Toolbar -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <h1 class="app-title">Borang EA 批量工具</h1>
+        <div class="company-bar">
+          <select id="company-select" class="select-ui" aria-label="选择公司"></select>
+          <button type="button" class="btn btn-sm" id="btn-edit-company">公司资料</button>
+          <button type="button" class="btn btn-sm" id="btn-new-company">+ 新公司</button>
+        </div>
+      </div>
+
+      <div class="toolbar-actions">
+        <button type="button" class="btn" id="btn-dl-template">下载 Excel 模板</button>
+        <button type="button" class="btn" id="btn-upload-excel">上传 Excel 批量填入</button>
+        <input type="file" id="excel-file-input" accept=".xlsx,.xls,.csv" hidden>
+
+        <span class="divider" aria-hidden="true"></span>
+
+        <select id="export-scope" class="select-ui" aria-label="选择打印或导出范围">
+          <option value="current">当前员工</option>
+          <option value="selected">已勾选员工</option>
+          <option value="all">全部员工</option>
+        </select>
+
+        <button type="button" class="btn" id="btn-print">打印</button>
+        <button type="button" class="btn btn-primary" id="btn-export-pdf">导出 PDF</button>
+        <button type="button" class="btn" id="btn-export-excel">导出 Excel</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <!-- Left Sidebar: Employee List -->
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <h2>员工列表</h2>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-add-emp">+ 添加员工</button>
+      </div>
+      <div class="sidebar-sub">
+        <label class="check-label">
+          <input type="checkbox" id="chk-select-all">
+          <span>全选 / 取消</span>
+        </label>
+        <button type="button" class="btn btn-sm btn-danger" id="btn-clear-emps" style="display:none;">清空列表</button>
+      </div>
+      <div class="emp-list" id="emp-list"></div>
+    </aside>
+
+    <!-- Right Workspace: Exact Official EA Form -->
+    <section class="stage-wrap">
+      <div class="stage-note">
+        <span id="stage-status">直接在蓝色输入框内填写或修改，所有金额自动汇总到 JUMLAH。</span>
+        <span id="stage-error" style="color: var(--danger); font-weight: 600;"></span>
+      </div>
+      <div id="ea-editor-mount"></div>
+    </section>
+  </main>
+
+  <!-- Company Modal -->
+  <div class="modal-backdrop" id="company-modal" role="dialog" aria-modal="true" aria-labelledby="company-modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="company-modal-title">公司 / 雇主资料</h3>
+        <button type="button" class="btn btn-sm" id="btn-close-company-modal">关闭</button>
+      </div>
+      <form id="company-form">
+        <div class="modal-body">
+          <div class="inline-msg" id="company-form-err"></div>
+          <div class="form-grid">
+            <div class="field full">
+              <label for="c-name">公司名称 (用于列表显示 &amp; 雇主第1行)</label>
+              <input type="text" id="c-name" required placeholder="例如：ABC SDN BHD">
+            </div>
+            <div class="field">
+              <label for="c-no-majikan">No. Majikan E</label>
+              <input type="text" id="c-no-majikan" placeholder="例如：E 1234567890">
+            </div>
+            <div class="field">
+              <label for="c-tahun">Bagi Tahun Berakhir 31 Disember (年份)</label>
+              <input type="text" id="c-tahun" placeholder="例如：2025">
+            </div>
+            <div class="field">
+              <label for="c-cawangan">Cawangan LHDNM</label>
+              <input type="text" id="c-cawangan" placeholder="例如：Kuala Lumpur">
+            </div>
+            <div class="field">
+              <label for="c-tarikh">Tarikh (签署日期)</label>
+              <input type="text" id="c-tarikh" placeholder="例如：28/02/2026">
+            </div>
+            <div class="field">
+              <label for="c-pegawai">Nama Pegawai</label>
+              <input type="text" id="c-pegawai">
+            </div>
+            <div class="field">
+              <label for="c-jawatan">Jawatan</label>
+              <input type="text" id="c-jawatan">
+            </div>
+            <div class="field full">
+              <label for="c-addr2">Alamat Majikan (第2行)</label>
+              <input type="text" id="c-addr2">
+            </div>
+            <div class="field full">
+              <label for="c-addr3">Alamat Majikan (第3行)</label>
+              <input type="text" id="c-addr3">
+            </div>
+            <div class="field full">
+              <label for="c-addr4">Alamat Majikan (第4行)</label>
+              <input type="text" id="c-addr4">
+            </div>
+            <div class="field">
+              <label for="c-tel">No. Telefon Majikan</label>
+              <input type="text" id="c-tel">
+            </div>
+            <div class="field">
+              <label for="c-default-kw">默认 Nama Kumpulan Wang (E1)</label>
+              <input type="text" id="c-default-kw" placeholder="例如：KWSP">
+            </div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-danger btn-sm" id="btn-delete-company">删除此公司</button>
+          <div class="modal-foot-right">
+            <button type="button" class="btn" id="btn-cancel-company">取消</button>
+            <button type="submit" class="btn btn-primary">保存公司资料</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm / Alert Modal (replaces blocked alert/confirm) -->
+  <div class="modal-backdrop" id="dialog-modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+    <div class="modal" style="max-width: 420px;">
+      <div class="modal-head">
+        <h3 id="dialog-title">提示</h3>
+      </div>
+      <div class="modal-body">
+        <p id="dialog-message" style="margin:0; font-size:13px;"></p>
+      </div>
+      <div class="modal-foot">
+        <div class="modal-foot-right" id="dialog-buttons"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div class="loading-overlay" id="loading-overlay">
+    <div class="loading-card" id="loading-text">正在生成 PDF，请稍候...</div>
+  </div>
+
+  <!-- Dedicated Print & PDF Stages -->
+  <div id="print-stage"></div>
+  <div id="pdf-render-stage"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'borang_ea_tool_v1';
+
+      // All numeric fields summed into Section C JUMLAH
+      const TOTAL_FIELDS = [
+        'b1a', 'b1b', 'b1c_amt', 'b1d', 'b1e', 'b1f_amt',
+        'b2_amt', 'b3_amt', 'b4_amt', 'b5', 'b6',
+        'c1', 'c2'
+      ];
+
+      // All numeric fields formatted as 0.00 on blur
+      const ALL_NUM_FIELDS = [
+        ...TOTAL_FIELDS,
+        'd1', 'd2', 'd3', 'd4', 'd5a', 'd5b', 'd6',
+        'e1_amt', 'e2_amt', 'f_amt'
+      ];
+
+      // Excel Template Column Definitions (key -> Excel Header)
+      const EXCEL_COLUMNS = [
+        { key: 'no_siri', header: 'No_Siri' },
+        { key: 'tin', header: 'TIN_Pekerja' },
+        { key: 'a1_nama', header: 'A1_Nama_Penuh' },
+        { key: 'a2_jawatan', header: 'A2_Jawatan' },
+        { key: 'a3_no_kakitangan', header: 'A3_No_Kakitangan' },
+        { key: 'a4_ic', header: 'A4_No_KP_Baru' },
+        { key: 'a5_pasport', header: 'A5_No_Pasport' },
+        { key: 'a6_kwsp', header: 'A6_No_KWSP' },
+        { key: 'a7_perkeso', header: 'A7_No_PERKESO' },
+        { key: 'a8_anak', header: 'A8_Bil_Anak' },
+        { key: 'a9a_mula', header: 'A9a_Tarikh_Mula' },
+        { key: 'a9b_berhenti', header: 'A9b_Tarikh_Berhenti' },
+        { key: 'b1a', header: 'B1a_Gaji_Kasar' },
+        { key: 'b1b', header: 'B1b_Fi_Komisen_Bonus' },
+        { key: 'b1c_perihal', header: 'B1c_Perihal' },
+        { key: 'b1c_amt', header: 'B1c_Tip_Perkuisit_Elaun' },
+        { key: 'b1d', header: 'B1d_Cukai_Majikan' },
+        { key: 'b1e', header: 'B1e_ESOS' },
+        { key: 'b1f_dari', header: 'B1f_Ganjaran_Dari' },
+        { key: 'b1f_hingga', header: 'B1f_Ganjaran_Hingga' },
+        { key: 'b1f_amt', header: 'B1f_Ganjaran_RM' },
+        { key: 'b2_jenis_a', header: 'B2_Jenis_Pendapatan_a' },
+        { key: 'b2_jenis_b', header: 'B2_Jenis_Pendapatan_b' },
+        { key: 'b2_amt', header: 'B2_Tunggakan_RM' },
+        { key: 'b3_nyatakan', header: 'B3_Manfaat_Barangan_Nyatakan' },
+        { key: 'b3_amt', header: 'B3_Manfaat_Barangan_RM' },
+        { key: 'b4_alamat', header: 'B4_Tempat_Kediaman_Alamat' },
+        { key: 'b4_amt', header: 'B4_Tempat_Kediaman_RM' },
+        { key: 'b5', header: 'B5_Bayaran_Balik_KWSP_Tidak_Lulus' },
+        { key: 'b6', header: 'B6_Pampasan_Kehilangan_Pekerjaan' },
+        { key: 'c1', header: 'C1_Pencen' },
+        { key: 'c2', header: 'C2_Anuiti' },
+        { key: 'd1', header: 'D1_PCB' },
+        { key: 'd2', header: 'D2_CP38' },
+        { key: 'd3', header: 'D3_Zakat' },
+        { key: 'd4', header: 'D4_Derma' },
+        { key: 'd5a', header: 'D5a_TP1_Pelepasan' },
+        { key: 'd5b', header: 'D5b_TP1_Zakat' },
+        { key: 'd6', header: 'D6_Pelepasan_Anak' },
+        { key: 'e1_nama_kw', header: 'E1_Nama_Kumpulan_Wang' },
+        { key: 'e1_amt', header: 'E1_Caruman_KWSP_Pekerja' },
+        { key: 'e2_amt', header: 'E2_Caruman_PERKESO_Pekerja' },
+        { key: 'f_amt', header: 'F_Elaun_Dikecualikan_Cukai' }
+      ];
+
+      function formatExcelDate(val) {
+        if (!val) return '';
+        if (val instanceof Date) {
+          return formatDateObj(val);
+        }
+        const num = Number(val);
+        if (!isNaN(num) && num > 20000 && num < 60000) {
+          // Excel serial date conversion
+          const date = new Date((num - 25569) * 86400 * 1000);
+          return formatDateObj(date);
+        }
+        return String(val).trim();
+      }
+
+      function formatDateObj(d) {
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const yyyy = d.getFullYear();
+        return `${dd}/${mm}/${yyyy}`;
+      }
+
+      function uid() {
+        return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function createEmptyCompany(name) {
+        return {
+          id: uid(),
+          name: name || '默认公司',
+          no_majikan: '',
+          tahun: String(new Date().getFullYear() - 1),
+          cawangan: '',
+          nama_pegawai: '',
+          jawatan_pegawai: '',
+          addr1: name && name !== '默认公司' ? name : '',
+          addr2: '',
+          addr3: '',
+          addr4: '',
+          no_telefon: '',
+          tarikh: '',
+          default_kw: 'KWSP',
+          employees: []
+        };
+      }
+
+      function createEmptyEmployee(defaultKw) {
+        return {
+          id: uid(),
+          checked: false,
+          no_siri: '',
+          tin: '',
+          a1_nama: '',
+          a2_jawatan: '',
+          a3_no_kakitangan: '',
+          a4_ic: '',
+          a5_pasport: '',
+          a6_kwsp: '',
+          a7_perkeso: '',
+          a8_anak: '',
+          a9a_mula: '',
+          a9b_berhenti: '',
+          b1a: '',
+          b1b: '',
+          b1c_perihal: '',
+          b1c_amt: '',
+          b1d: '',
+          b1e: '',
+          b1f_dari: '',
+          b1f_hingga: '',
+          b1f_amt: '',
+          b2_jenis_a: '',
+          b2_jenis_b: '',
+          b2_amt: '',
+          b3_nyatakan: '',
+          b3_amt: '',
+          b4_alamat: '',
+          b4_amt: '',
+          b5: '',
+          b6: '',
+          c1: '',
+          c2: '',
+          d1: '',
+          d2: '',
+          d3: '',
+          d4: '',
+          d5a: '',
+          d5b: '',
+          d6: '',
+          e1_nama_kw: defaultKw || '',
+          e1_amt: '',
+          e2_amt: '',
+          f_amt: ''
+        };
+      }
+
+      // App State
+      let state = {
+        companies: [],
+        activeCompanyId: null,
+        activeEmployeeId: null
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.companies) && parsed.companies.length > 0) {
+              state = parsed;
+              return;
+            }
+          }
+        } catch (e) { /* ignore storage errors in sandbox */ }
+
+        const comp = createEmptyCompany('默认公司');
+        state = {
+          companies: [comp],
+          activeCompanyId: comp.id,
+          activeEmployeeId: null
+        };
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) { /* best-effort persistence */ }
+      }
+
+      function getActiveCompany() {
+        let comp = state.companies.find(c => c.id === state.activeCompanyId);
+        if (!comp) {
+          comp = state.companies[0];
+          state.activeCompanyId = comp.id;
+        }
+        return comp;
+      }
+
+      function getActiveEmployee() {
+        const comp = getActiveCompany();
+        if (!comp.employees.length) {
+          state.activeEmployeeId = null;
+          return null;
+        }
+        let emp = comp.employees.find(e => e.id === state.activeEmployeeId);
+        if (!emp) {
+          emp = comp.employees[0];
+          state.activeEmployeeId = emp.id;
+        }
+        return emp;
+      }
+
+      // Numeric helpers
+      function parseNum(val) {
+        if (val === null || val === undefined) return 0;
+        const cleaned = String(val).replace(/,/g, '').trim();
+        if (!cleaned) return 0;
+        const n = parseFloat(cleaned);
+        return isNaN(n) ? 0 : n;
+      }
+
+      function formatMoney(val) {
+        if (val === null || val === undefined || String(val).trim() === '') return '';
+        const n = parseNum(val);
+        return n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function calcJumlah(emp) {
+        if (!emp) return '0.00';
+        let sum = 0;
+        for (const k of TOTAL_FIELDS) {
+          sum += parseNum(emp[k]);
+        }
+        return sum.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // ===== Official EA Form Renderer (both Editable and Static for Print/PDF) =====
+      function renderField(scope, key, val, extraClass, styleStr, readonly) {
+        const cls = 'ea-box' + (extraClass ? ' ' + extraClass : '');
+        const styleAttr = styleStr ? ` style="${styleStr}"` : '';
+        const displayVal = extraClass && extraClass.includes('num') ? (val ? formatMoney(val) : '') : (val || '');
+        if (readonly) {
+          return `<div class="${cls}"${styleAttr}>${esc(displayVal)}</div>`;
+        }
+        return `<input type="text" class="${cls}" data-scope="${scope}" data-key="${key}" value="${esc(displayVal)}"${styleAttr}>`;
+      }
+
+      function renderEAFormHTML(company, emp, readonly) {
+        const e = emp || createEmptyEmployee(company.default_kw);
+        const c = company;
+        const jumlah = calcJumlah(emp);
+        const f = (scope, key, extra, style) => {
+          const val = scope === 'company' ? c[key] : e[key];
+          return renderField(scope, key, val, extra, style, readonly);
+        };
+
+        return `
+        <div class="ea-page">
+          <!-- HEADER -->
+          <div class="ea-header">
+            <div class="ea-h-left">
+              <div class="ea-form-code">(C.P.8A - Pin. 2022)</div>
+              <div class="ea-h-row">
+                <label>No. Siri</label>
+                ${f('emp', 'no_siri', '', 'width: 30mm;')}
+              </div>
+              <div class="ea-h-row">
+                <label>No. Majikan E</label>
+                ${f('company', 'no_majikan', '', 'width: 30mm;')}
+              </div>
+            </div>
+
+            <div class="ea-h-center">
+              <div class="ea-h-malaysia">MALAYSIA</div>
+              <div class="ea-h-cukai">CUKAI PENDAPATAN</div>
+              <div class="ea-h-penyata">PENYATA SARAAN DARIPADA PENGGAJIAN</div>
+              <div class="ea-h-tahun">
+                <span>BAGI TAHUN BERAKHIR 31 DISEMBER</span>
+                ${f('company', 'tahun', '', 'width: 13mm; text-align:center; justify-content:center;')}
+              </div>
+            </div>
+
+            <div class="ea-h-right">
+              <div class="ea-swasta-row">
+                <div class="ea-swasta-badge">Penyata Gaji Pekerja SWASTA</div>
+                <div class="ea-big-ea">EA</div>
+              </div>
+              <div class="ea-h-right-form">
+                <div class="ea-tin-label">No. Pengenalan Cukai (TIN) Pekerja</div>
+                ${f('emp', 'tin', 'ea-tin-box', '')}
+                <div class="ea-caw-row">
+                  <span style="font-size: 7pt; white-space: nowrap; flex: 1; text-align: left;">Cawangan LHDNM</span>
+                  ${f('company', 'cawangan', 'ea-caw-box', '')}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- BLACK BANNER -->
+          <div class="ea-banner">
+            BORANG EA INI PERLU DISEDIAKAN UNTUK DISERAHKAN KEPADA PEKERJA BAGI TUJUAN CUKAI PENDAPATAN
+          </div>
+
+          <!-- SECTION A -->
+          <div class="ea-sec-head" style="margin-top:0;">
+            <div class="ea-sec-badge">A</div>
+            <div class="ea-sec-title">BUTIRAN PEKERJA</div>
+          </div>
+          <div class="ea-a-body">
+            <div class="ea-a-row1">
+              <span style="white-space:nowrap;">1.&nbsp;&nbsp;Nama Penuh Pekerja / Pesara (Encik/Cik/Puan)</span>
+              ${f('emp', 'a1_nama', '', 'flex: 1;')}
+            </div>
+
+            <div class="ea-a-grid">
+              <!-- Row 2/3 -->
+              <div class="ea-a-field">
+                <span class="lbl-left">2.&nbsp;&nbsp;Jawatan</span>
+                ${f('emp', 'a2_jawatan', '', 'flex: 1;')}
+              </div>
+              <div class="ea-a-field">
+                <span class="lbl-right">3.&nbsp;&nbsp;No. Kakitangan / No. Gaji</span>
+                ${f('emp', 'a3_no_kakitangan', '', 'flex: 1;')}
+              </div>
+
+              <!-- Row 4/5 -->
+              <div class="ea-a-field">
+                <span class="lbl-left">4.&nbsp;&nbsp;No. K.P. Baru</span>
+                ${f('emp', 'a4_ic', '', 'width: 48mm;')}
+              </div>
+              <div class="ea-a-field">
+                <span class="lbl-right">5.&nbsp;&nbsp;No. Pasport</span>
+                ${f('emp', 'a5_pasport', '', 'flex: 1;')}
+              </div>
+
+              <!-- Row 6/7 -->
+              <div class="ea-a-field">
+                <span class="lbl-left">6.&nbsp;&nbsp;No. KWSP</span>
+                ${f('emp', 'a6_kwsp', '', 'width: 48mm;')}
+              </div>
+              <div class="ea-a-field">
+                <span class="lbl-right">7.&nbsp;&nbsp;No. PERKESO</span>
+                ${f('emp', 'a7_perkeso', '', 'flex: 1;')}
+              </div>
+
+              <!-- Row 8/9 Title -->
+              <div style="line-height: 1.25;">8.&nbsp;&nbsp;Bilangan anak yang layak</div>
+              <div style="font-weight: normal; line-height: 1.25; margin-bottom: 0.5mm;">9.&nbsp;&nbsp;Jika bekerja tidak genap setahun, nyatakan:</div>
+
+              <!-- Row 8 / (a) -->
+              <div class="ea-a-field" style="display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 72mm; min-height: 4.2mm;">
+                <span style="line-height: 1.15; font-size: 7.3pt;">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;untuk pelepasan cukai</span>
+                ${f('emp', 'a8_anak', '', 'width: 34mm;')}
+              </div>
+              <div class="ea-a-field" style="padding-left: 4.5mm;">
+                <span style="width: 32.5mm; flex-shrink: 0;">(a)&nbsp;Tarikh mula bekerja</span>
+                ${f('emp', 'a9a_mula', '', 'flex: 1;')}
+              </div>
+
+              <!-- Row (b) -->
+              <div></div>
+              <div class="ea-a-field" style="padding-left: 4.5mm;">
+                <span style="width: 32.5mm; flex-shrink: 0;">(b)&nbsp;Tarikh berhenti kerja</span>
+                ${f('emp', 'a9b_berhenti', '', 'flex: 1;')}
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION B -->
+          <div class="ea-sec-head sec-b">
+            <div class="ea-sec-badge">B</div>
+            <div>
+              <div class="ea-sec-title">PENDAPATAN PENGGAJIAN, MANFAAT DAN TEMPAT KEDIAMAN</div>
+              <div class="ea-sec-sub">(Tidak Termasuk Elaun / Perkuisit / Pemberian / Manfaat Yang Dikecualikan Cukai)</div>
+            </div>
+            <div class="ea-sec-rm">RM</div>
+          </div>
+
+          <div class="ea-body">
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num">1.</span>
+                <span class="ea-sub">(a)</span>
+                <span>Gaji kasar, upah atau gaji cuti (termasuk gaji lebih masa)</span>
+              </div>
+              ${f('emp', 'b1a', 'num', '')}
+            </div>
+
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num"></span>
+                <span class="ea-sub">(b)</span>
+                <span>Fi (termasuk fi pengarah), komisen atau bonus</span>
+              </div>
+              ${f('emp', 'b1b', 'num', '')}
+            </div>
+
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num"></span>
+                <span class="ea-sub">(c)</span>
+                <span style="white-space:nowrap;">Tip kasar, perkuisit, penerimaan sagu hati atau elaun-elaun lain (Perihal pembayaran:</span>
+                ${f('emp', 'b1c_perihal', '', 'flex:1; min-width:22mm;')}
+                <span>)</span>
+              </div>
+              ${f('emp', 'b1c_amt', 'num', '')}
+            </div>
+
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num"></span>
+                <span class="ea-sub">(d)</span>
+                <span>Cukai pendapatan yang dibayar oleh majikan bagi pihak pekerja</span>
+              </div>
+              ${f('emp', 'b1d', 'num', '')}
+            </div>
+
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num"></span>
+                <span class="ea-sub">(e)</span>
+                <span>Manfaat Skim Opsyen Saham Pekerja (ESOS)</span>
+              </div>
+              ${f('emp', 'b1e', 'num', '')}
+            </div>
+
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num"></span>
+                <span class="ea-sub">(f)</span>
+                <span style="white-space:nowrap;">Ganjaran bagi tempoh dari</span>
+                ${f('emp', 'b1f_dari', '', 'width:32mm;')}
+                <span style="white-space:nowrap;">hingga</span>
+                ${f('emp', 'b1f_hingga', '', 'width:32mm;')}
+              </div>
+              ${f('emp', 'b1f_amt', 'num', '')}
+            </div>
+
+            <div class="ea-line" style="margin-top:1.2mm; min-height:4mm;">
+              <div class="ea-line-left">
+                <span class="ea-num">2.</span>
+                <span>Butiran bayaran tunggakan dan lain-lain bagi tahun-tahun terdahulu dalam tahun semasa</span>
+              </div>
+            </div>
+
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num"></span>
+                <span style="width:27mm; flex-shrink:0;">Jenis pendapatan</span>
+                <span class="ea-sub">(a)</span>
+                ${f('emp', 'b2_jenis_a', '', 'width:80mm;')}
+              </div>
+            </div>
+
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num"></span>
+                <span style="width:27mm; flex-shrink:0;"></span>
+                <span class="ea-sub">(b)</span>
+                ${f('emp', 'b2_jenis_b', '', 'width:80mm;')}
+              </div>
+              ${f('emp', 'b2_amt', 'num', '')}
+            </div>
+
+            <div class="ea-line" style="margin-top:0.8mm;">
+              <div class="ea-line-left">
+                <span class="ea-num">3.</span>
+                <span style="white-space:nowrap;">Manfaat berupa barangan (Nyatakan:</span>
+                ${f('emp', 'b3_nyatakan', '', 'flex:1;')}
+                <span>)</span>
+              </div>
+              ${f('emp', 'b3_amt', 'num', '')}
+            </div>
+
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num">4.</span>
+                <span style="white-space:nowrap;">Nilai tempat kediaman (Alamat:</span>
+                ${f('emp', 'b4_alamat', '', 'flex:1;')}
+                <span>)</span>
+              </div>
+              ${f('emp', 'b4_amt', 'num', '')}
+            </div>
+
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num">5.</span>
+                <span>Bayaran balik daripada Kumpulan Wang Simpanan / Pencen yang tidak diluluskan</span>
+              </div>
+              ${f('emp', 'b5', 'num', '')}
+            </div>
+
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num">6.</span>
+                <span>Pampasan kerana kehilangan pekerjaan</span>
+              </div>
+              ${f('emp', 'b6', 'num', '')}
+            </div>
+          </div>
+
+          <!-- SECTION C -->
+          <div class="ea-sec-head">
+            <div class="ea-sec-badge">C</div>
+            <div class="ea-sec-title">PENCEN DAN LAIN-LAIN</div>
+          </div>
+          <div class="ea-body">
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num">1.</span>
+                <span>Pencen</span>
+              </div>
+              ${f('emp', 'c1', 'num', '')}
+            </div>
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num">2.</span>
+                <span>Anuiti atau Bayaran Berkala yang lain</span>
+              </div>
+              ${f('emp', 'c2', 'num', '')}
+            </div>
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span style="font-weight:700;">JUMLAH</span>
+              </div>
+              <div class="ea-box num total-box" data-jumlah="1">${esc(jumlah)}</div>
+            </div>
+          </div>
+
+          <!-- SECTION D -->
+          <div class="ea-sec-head">
+            <div class="ea-sec-badge">D</div>
+            <div class="ea-sec-title">JUMLAH POTONGAN</div>
+          </div>
+          <div class="ea-body">
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num">1.</span>
+                <span>Potongan cukai bulanan (PCB) yang dibayar kepada LHDNM</span>
+              </div>
+              ${f('emp', 'd1', 'num', '')}
+            </div>
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num">2.</span>
+                <span>Arahan potongan CP38 yang dibayar kepada LHDNM</span>
+              </div>
+              ${f('emp', 'd2', 'num', '')}
+            </div>
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num">3.</span>
+                <span>Zakat yang dibayar melalui potongan gaji</span>
+              </div>
+              ${f('emp', 'd3', 'num', '')}
+            </div>
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num">4.</span>
+                <span>Derma / hadiah / sumbangan diluluskan yang dibayar melalui potongan gaji</span>
+              </div>
+              ${f('emp', 'd4', 'num', '')}
+            </div>
+            <div class="ea-line" style="min-height:4mm;">
+              <div class="ea-line-left">
+                <span class="ea-num">5.</span>
+                <span>Jumlah tuntutan potongan oleh pekerja melalui Borang TP1 berkaitan:</span>
+              </div>
+            </div>
+            <div class="ea-line">
+              <div class="ea-line-left" style="padding-left:4.5mm;">
+                <span class="ea-sub">(a)</span>
+                <span style="width:78mm; flex-shrink:0;">Pelepasan</span>
+                <span class="ea-rm-inline">RM</span>
+                ${f('emp', 'd5a', 'num', 'width:33mm;')}
+              </div>
+            </div>
+            <div class="ea-line">
+              <div class="ea-line-left" style="padding-left:4.5mm;">
+                <span class="ea-sub">(b)</span>
+                <span style="width:78mm; flex-shrink:0;">Zakat selain yang dibayar melalui potongan gaji bulanan</span>
+                <span class="ea-rm-inline">RM</span>
+                ${f('emp', 'd5b', 'num', 'width:33mm;')}
+              </div>
+            </div>
+            <div class="ea-line" style="margin-top:0.8mm;">
+              <div class="ea-line-left">
+                <span class="ea-num">6.</span>
+                <span>Jumlah pelepasan bagi anak yang layak</span>
+              </div>
+              ${f('emp', 'd6', 'num', '')}
+            </div>
+          </div>
+
+          <!-- SECTION E -->
+          <div class="ea-sec-head">
+            <div class="ea-sec-badge">E</div>
+            <div class="ea-sec-title">CARUMAN YANG DIBAYAR OLEH PEKERJA KEPADA KUMPULAN WANG SIMPANAN / PENCEN YANG DILULUSKAN DAN PERKESO</div>
+          </div>
+          <div class="ea-body">
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num">1.</span>
+                <span style="white-space:nowrap;">Nama Kumpulan Wang</span>
+                ${f('emp', 'e1_nama_kw', '', 'flex:1; margin-left:2mm;')}
+              </div>
+            </div>
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num"></span>
+                <span>Amaun caruman yang wajib dibayar (nyatakan bahagian pekerja sahaja)</span>
+              </div>
+              <span class="ea-rm-inline">RM</span>
+              ${f('emp', 'e1_amt', 'num', '')}
+            </div>
+            <div class="ea-line">
+              <div class="ea-line-left">
+                <span class="ea-num">2.</span>
+                <span>PERKESO : Amaun caruman yang wajib dibayar (nyatakan bahagian pekerja sahaja)</span>
+              </div>
+              <span class="ea-rm-inline">RM</span>
+              ${f('emp', 'e2_amt', 'num', '')}
+            </div>
+          </div>
+
+          <!-- SECTION F -->
+          <div class="ea-sec-head" style="margin-top:2.4mm;">
+            <div class="ea-sec-badge">F</div>
+            <div class="ea-sec-title" style="flex:1;">JUMLAH ELAUN / PERKUISIT / PEMBERIAN / MANFAAT YANG DIKECUALIKAN CUKAI</div>
+            <span class="ea-rm-inline">RM</span>
+            ${f('emp', 'f_amt', 'num', '')}
+          </div>
+
+          <!-- FOOTER -->
+          <div class="ea-footer">
+            <div class="ea-tarikh-wrap">
+              <span>Tarikh</span>
+              ${f('company', 'tarikh', '', 'width:26mm;')}
+            </div>
+
+            <div class="ea-employer-box">
+              <div class="ea-emp-row">
+                <span class="ea-emp-lbl">Nama Pegawai</span>
+                ${f('company', 'nama_pegawai', '', 'flex:1;')}
+              </div>
+              <div class="ea-emp-row">
+                <span class="ea-emp-lbl">Jawatan</span>
+                ${f('company', 'jawatan_pegawai', '', 'flex:1;')}
+              </div>
+              <div class="ea-emp-row addr-row">
+                <span class="ea-emp-lbl" style="padding-top:1mm;">Nama dan Alamat Majikan</span>
+                <div class="ea-addr-stack">
+                  ${f('company', 'addr1', '', '')}
+                  ${f('company', 'addr2', '', '')}
+                  ${f('company', 'addr3', '', '')}
+                  ${f('company', 'addr4', '', '')}
+                </div>
+              </div>
+              <div class="ea-emp-row">
+                <span class="ea-emp-lbl">No. Telefon Majikan</span>
+                ${f('company', 'no_telefon', '', 'flex:1;')}
+              </div>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      // ===== DOM References =====
+      const companySelect = document.getElementById('company-select');
+      const empListEl = document.getElementById('emp-list');
+      const chkSelectAll = document.getElementById('chk-select-all');
+      const btnClearEmps = document.getElementById('btn-clear-emps');
+      const eaMount = document.getElementById('ea-editor-mount');
+      const exportScopeEl = document.getElementById('export-scope');
+      const stageErrorEl = document.getElementById('stage-error');
+      const printStage = document.getElementById('print-stage');
+      const pdfStage = document.getElementById('pdf-render-stage');
+      const loadingOverlay = document.getElementById('loading-overlay');
+      const loadingText = document.getElementById('loading-text');
+
+      // Dialog Modal Helper
+      const dialogModal = document.getElementById('dialog-modal');
+      const dialogTitle = document.getElementById('dialog-title');
+      const dialogMsg = document.getElementById('dialog-message');
+      const dialogBtns = document.getElementById('dialog-buttons');
+
+      function showDialog(title, message, buttons) {
+        dialogTitle.textContent = title;
+        dialogMsg.textContent = message;
+        dialogBtns.innerHTML = '';
+        buttons.forEach(b => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn ' + (b.cls || '');
+          btn.textContent = b.label;
+          btn.addEventListener('click', () => {
+            dialogModal.classList.remove('open');
+            if (b.onClick) b.onClick();
+          });
+          dialogBtns.appendChild(btn);
+        });
+        dialogModal.classList.add('open');
+      }
+
+      function showNotice(msg) {
+        showDialog('提示', msg, [{ label: '确定', cls: 'btn-primary' }]);
+      }
+
+      function setInlineError(msg) {
+        stageErrorEl.textContent = msg || '';
+      }
+
+      // ===== Render UI =====
+      function renderCompanyDropdown() {
+        companySelect.innerHTML = '';
+        state.companies.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = c.name || '未命名公司';
+          if (c.id === state.activeCompanyId) opt.selected = true;
+          companySelect.appendChild(opt);
+        });
+      }
+
+      function renderEmployeeList() {
+        const comp = getActiveCompany();
+        const emps = comp.employees;
+
+        btnClearEmps.style.display = emps.length > 0 ? 'inline-flex' : 'none';
+
+        if (!emps.length) {
+          chkSelectAll.checked = false;
+          chkSelectAll.indeterminate = false;
+          empListEl.innerHTML = `
+            <div class="empty-state">
+              <p>当前公司暂无员工记录</p>
+              <p style="font-size:12px;">点击上方「+ 添加员工」手动填写，或「下载 Excel 模板」后批量上传。</p>
+            </div>`;
+          return;
+        }
+
+        const checkedCount = emps.filter(e => e.checked).length;
+        chkSelectAll.checked = checkedCount === emps.length;
+        chkSelectAll.indeterminate = checkedCount > 0 && checkedCount < emps.length;
+
+        empListEl.innerHTML = '';
+        emps.forEach((emp, idx) => {
+          const row = document.createElement('div');
+          row.className = 'emp-item' + (emp.id === state.activeEmployeeId ? ' active' : '');
+
+          const chk = document.createElement('input');
+          chk.type = 'checkbox';
+          chk.checked = !!emp.checked;
+          chk.setAttribute('aria-label', '勾选员工');
+          chk.addEventListener('click', ev => ev.stopPropagation());
+          chk.addEventListener('change', () => {
+            emp.checked = chk.checked;
+            saveState();
+            renderEmployeeList();
+          });
+
+          const info = document.createElement('div');
+          info.className = 'emp-info';
+          const nameDiv = document.createElement('div');
+          nameDiv.className = 'emp-name';
+          nameDiv.textContent = emp.a1_nama || `员工 #${idx + 1}`;
+          const metaDiv = document.createElement('div');
+          metaDiv.className = 'emp-meta';
+          metaDiv.textContent = [emp.a3_no_kakitangan, emp.a4_ic].filter(Boolean).join(' · ') || '未填写工号 / 身份证';
+          info.appendChild(nameDiv);
+          info.appendChild(metaDiv);
+
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'emp-del';
+          del.title = '删除员工';
+          del.textContent = '×';
+          del.addEventListener('click', ev => {
+            ev.stopPropagation();
+            showDialog('删除员工', `确定删除「${emp.a1_nama || '员工 #' + (idx + 1)}」吗？`, [
+              { label: '取消' },
+              {
+                label: '删除',
+                cls: 'btn-danger',
+                onClick: () => {
+                  comp.employees = comp.employees.filter(x => x.id !== emp.id);
+                  if (state.activeEmployeeId === emp.id) {
+                    state.activeEmployeeId = comp.employees[0] ? comp.employees[0].id : null;
+                  }
+                  saveState();
+                  renderAll();
+                }
+              }
+            ]);
+          });
+
+          row.appendChild(chk);
+          row.appendChild(info);
+          row.appendChild(del);
+          row.addEventListener('click', () => {
+            state.activeEmployeeId = emp.id;
+            saveState();
+            renderEmployeeList();
+            renderEAEditor();
+          });
+
+          empListEl.appendChild(row);
+        });
+      }
+
+      function renderEAEditor() {
+        const comp = getActiveCompany();
+        const emp = getActiveEmployee();
+        eaMount.innerHTML = renderEAFormHTML(comp, emp, false);
+        bindEAEditorInputs();
+      }
+
+      function bindEAEditorInputs() {
+        const inputs = eaMount.querySelectorAll('input.ea-box');
+        inputs.forEach(inp => {
+          inp.addEventListener('input', () => {
+            setInlineError('');
+            const comp = getActiveCompany();
+            const scope = inp.dataset.scope;
+            const key = inp.dataset.key;
+
+            if (scope === 'company') {
+              comp[key] = inp.value;
+              if (key === 'addr1' && inp.value.trim()) {
+                comp.name = inp.value.trim();
+                renderCompanyDropdown();
+              }
+              saveState();
+              return;
+            }
+
+            // If user starts typing into blank form with 0 employees, auto-create first employee
+            let emp = getActiveEmployee();
+            if (!emp) {
+              emp = createEmptyEmployee(comp.default_kw);
+              comp.employees.push(emp);
+              state.activeEmployeeId = emp.id;
+            }
+            emp[key] = inp.value;
+            saveState();
+
+            if (TOTAL_FIELDS.includes(key)) {
+              const jEl = eaMount.querySelector('[data-jumlah="1"]');
+              if (jEl) jEl.textContent = calcJumlah(emp);
+            }
+            if (key === 'a1_nama' || key === 'a3_no_kakitangan' || key === 'a4_ic' || comp.employees.length === 1) {
+              renderEmployeeList();
+            }
+          });
+
+          // Format numeric inputs to 2 decimals on blur
+          if (ALL_NUM_FIELDS.includes(inp.dataset.key)) {
+            inp.addEventListener('blur', () => {
+              const v = inp.value.trim();
+              if (!v) return;
+              const formatted = formatMoney(v);
+              inp.value = formatted;
+              const emp = getActiveEmployee();
+              if (emp) {
+                emp[inp.dataset.key] = formatted;
+                saveState();
+              }
+            });
+          }
+        });
+      }
+
+      function renderAll() {
+        renderCompanyDropdown();
+        renderEmployeeList();
+        renderEAEditor();
+      }
+
+      // ===== Resolve Target Employees for Print / PDF / Excel =====
+      function getTargetEmployees() {
+        const comp = getActiveCompany();
+        const scope = exportScopeEl.value;
+        if (!comp.employees.length) {
+          setInlineError('请先添加员工或上传 Excel。');
+          return null;
+        }
+        if (scope === 'current') {
+          const emp = getActiveEmployee();
+          return emp ? [emp] : null;
+        }
+        if (scope === 'selected') {
+          const list = comp.employees.filter(e => e.checked);
+          if (!list.length) {
+            setInlineError('请先在左侧列表勾选至少一位员工。');
+            return null;
+          }
+          return list;
+        }
+        return comp.employees.slice();
+      }
+
+      // ===== Print =====
+      document.getElementById('btn-print').addEventListener('click', () => {
+        setInlineError('');
+        const targets = getTargetEmployees();
+        if (!targets) return;
+        const comp = getActiveCompany();
+        printStage.innerHTML = targets.map(emp => renderEAFormHTML(comp, emp, true)).join('');
+        window.print();
+      });
+
+      // ===== Export PDF (Exact Single A4 Page Per Employee) =====
+      document.getElementById('btn-export-pdf').addEventListener('click', async () => {
+        setInlineError('');
+        const targets = getTargetEmployees();
+        if (!targets) return;
+
+        if (!window.html2canvas || !window.jspdf || !window.jspdf.jsPDF) {
+          showNotice('PDF 导出库未加载完成，请检查网络连接后重试。');
+          return;
+        }
+
+        const comp = getActiveCompany();
+        loadingOverlay.classList.add('open');
+
+        try {
+          const { jsPDF } = window.jspdf;
+          const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+          for (let i = 0; i < targets.length; i++) {
+            const emp = targets[i];
+            loadingText.textContent = `正在生成 PDF (${i + 1} / ${targets.length})...`;
+
+            pdfStage.innerHTML = renderEAFormHTML(comp, emp, true);
+            const pageEl = pdfStage.querySelector('.ea-page');
+            pageEl.style.boxShadow = 'none';
+            pageEl.style.margin = '0';
+
+            const canvas = await window.html2canvas(pageEl, {
+              scale: 2,
+              useCORS: true,
+              backgroundColor: '#ffffff',
+              logging: false
+            });
+
+            const imgData = canvas.toDataURL('image/jpeg', 0.96);
+            if (i > 0) pdf.addPage('a4', 'portrait');
+            pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+          }
+
+          pdfStage.innerHTML = '';
+          const safeComp = (comp.name || 'Company').replace(/[\\/:*?"<>|]/g, '_');
+          const fileName = targets.length === 1
+            ? `EA_${(targets[0].a1_nama || 'Employee').replace(/[\\/:*?"<>|]/g, '_')}_${comp.tahun || ''}.pdf`
+            : `EA_${safeComp}_${targets.length}人_${comp.tahun || ''}.pdf`;
+
+          pdf.save(fileName);
+        } catch (err) {
+          showNotice('生成 PDF 时出错：' + (err && err.message ? err.message : String(err)));
+        } finally {
+          pdfStage.innerHTML = '';
+          loadingOverlay.classList.remove('open');
+        }
+      });
+
+      // ===== Export Excel (Formatted Official EA Sheet Per Employee) =====
+      function buildOfficialEASheet(comp, emp) {
+        const rows = [
+          ['(C.P.8A - Pin. 2022)', '', 'MALAYSIA', '', 'Penyata Gaji Pekerja SWASTA', 'EA'],
+          ['', '', 'CUKAI PENDAPATAN', '', 'No. Pengenalan Cukai (TIN) Pekerja', emp.tin || ''],
+          ['No. Siri', emp.no_siri || '', 'PENYATA SARAAN DARIPADA PENGGAJIAN', '', '', ''],
+          ['No. Majikan E', comp.no_majikan || '', 'BAGI TAHUN BERAKHIR 31 DISEMBER', comp.tahun || '', 'Cawangan LHDNM', comp.cawangan || ''],
+          ['BORANG EA INI PERLU DISEDIAKAN UNTUK DISERAHKAN KEPADA PEKERJA BAGI TUJUAN CUKAI PENDAPATAN'],
+          [],
+          ['A', 'BUTIRAN PEKERJA'],
+          ['', '1. Nama Penuh Pekerja / Pesara (Encik/Cik/Puan)', emp.a1_nama || ''],
+          ['', '2. Jawatan', emp.a2_jawatan || '', '3. No. Kakitangan / No. Gaji', emp.a3_no_kakitangan || ''],
+          ['', '4. No. K.P. Baru', emp.a4_ic || '', '5. No. Pasport', emp.a5_pasport || ''],
+          ['', '6. No. KWSP', emp.a6_kwsp || '', '7. No. PERKESO', emp.a7_perkeso || ''],
+          ['', '8. Bilangan anak yang layak untuk pelepasan cukai', emp.a8_anak || '', '9. (a) Tarikh mula bekerja', emp.a9a_mula || ''],
+          ['', '', '', '9. (b) Tarikh berhenti kerja', emp.a9b_berhenti || ''],
+          [],
+          ['B', 'PENDAPATAN PENGGAJIAN, MANFAAT DAN TEMPAT KEDIAMAN', '', '', '', 'RM'],
+          ['', '1. (a) Gaji kasar, upah atau gaji cuti (termasuk gaji lebih masa)', '', '', '', parseNum(emp.b1a) || ''],
+          ['', '1. (b) Fi (termasuk fi pengarah), komisen atau bonus', '', '', '', parseNum(emp.b1b) || ''],
+          ['', '1. (c) Tip kasar, perkuisit, penerimaan sagu hati atau elaun-elaun lain', emp.b1c_perihal || '', '', '', parseNum(emp.b1c_amt) || ''],
+          ['', '1. (d) Cukai pendapatan yang dibayar oleh majikan bagi pihak pekerja', '', '', '', parseNum(emp.b1d) || ''],
+          ['', '1. (e) Manfaat Skim Opsyen Saham Pekerja (ESOS)', '', '', '', parseNum(emp.b1e) || ''],
+          ['', '1. (f) Ganjaran bagi tempoh dari / hingga', [emp.b1f_dari, emp.b1f_hingga].filter(Boolean).join(' - '), '', '', parseNum(emp.b1f_amt) || ''],
+          ['', '2. Butiran bayaran tunggakan - Jenis pendapatan (a)', emp.b2_jenis_a || '', '', '', ''],
+          ['', '2. Butiran bayaran tunggakan - Jenis pendapatan (b)', emp.b2_jenis_b || '', '', '', parseNum(emp.b2_amt) || ''],
+          ['', '3. Manfaat berupa barangan (Nyatakan)', emp.b3_nyatakan || '', '', '', parseNum(emp.b3_amt) || ''],
+          ['', '4. Nilai tempat kediaman (Alamat)', emp.b4_alamat || '', '', '', parseNum(emp.b4_amt) || ''],
+          ['', '5. Bayaran balik daripada Kumpulan Wang Simpanan / Pencen yang tidak diluluskan', '', '', '', parseNum(emp.b5) || ''],
+          ['', '6. Pampasan kerana kehilangan pekerjaan', '', '', '', parseNum(emp.b6) || ''],
+          [],
+          ['C', 'PENCEN DAN LAIN-LAIN'],
+          ['', '1. Pencen', '', '', '', parseNum(emp.c1) || ''],
+          ['', '2. Anuiti atau Bayaran Berkala yang lain', '', '', '', parseNum(emp.c2) || ''],
+          ['', 'JUMLAH', '', '', '', parseNum(calcJumlah(emp))],
+          [],
+          ['D', 'JUMLAH POTONGAN'],
+          ['', '1. Potongan cukai bulanan (PCB) yang dibayar kepada LHDNM', '', '', '', parseNum(emp.d1) || ''],
+          ['', '2. Arahan potongan CP38 yang dibayar kepada LHDNM', '', '', '', parseNum(emp.d2) || ''],
+          ['', '3. Zakat yang dibayar melalui potongan gaji', '', '', '', parseNum(emp.d3) || ''],
+          ['', '4. Derma / hadiah / sumbangan diluluskan yang dibayar melalui potongan gaji', '', '', '', parseNum(emp.d4) || ''],
+          ['', '5. (a) Borang TP1 - Pelepasan', '', '', 'RM', parseNum(emp.d5a) || ''],
+          ['', '5. (b) Borang TP1 - Zakat selain potongan gaji bulanan', '', '', 'RM', parseNum(emp.d5b) || ''],
+          ['', '6. Jumlah pelepasan bagi anak yang layak', '', '', '', parseNum(emp.d6) || ''],
+          [],
+          ['E', 'CARUMAN YANG DIBAYAR OLEH PEKERJA KEPADA KWSP / PENCEN DILULUSKAN DAN PERKESO'],
+          ['', '1. Nama Kumpulan Wang', emp.e1_nama_kw || ''],
+          ['', 'Amaun caruman yang wajib dibayar (bahagian pekerja sahaja)', '', '', 'RM', parseNum(emp.e1_amt) || ''],
+          ['', '2. PERKESO : Amaun caruman yang wajib dibayar (bahagian pekerja sahaja)', '', '', 'RM', parseNum(emp.e2_amt) || ''],
+          [],
+          ['F', 'JUMLAH ELAUN / PERKUISIT / PEMBERIAN / MANFAAT YANG DIKECUALIKAN CUKAI', '', '', 'RM', parseNum(emp.f_amt) || ''],
+          [],
+          ['', '', 'Nama Pegawai', comp.nama_pegawai || ''],
+          ['', '', 'Jawatan', comp.jawatan_pegawai || ''],
+          ['', '', 'Nama dan Alamat Majikan', comp.addr1 || ''],
+          ['', '', '', comp.addr2 || ''],
+          ['', '', '', comp.addr3 || ''],
+          ['', '', '', comp.addr4 || ''],
+          ['Tarikh', comp.tarikh || '', 'No. Telefon Majikan', comp.no_telefon || '']
+        ];
+
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        ws['!cols'] = [
+          { wch: 16 }, { wch: 52 }, { wch: 28 }, { wch: 26 }, { wch: 18 }, { wch: 18 }
+        ];
+        return ws;
+      }
+
+      document.getElementById('btn-export-excel').addEventListener('click', () => {
+        setInlineError('');
+        const targets = getTargetEmployees();
+        if (!targets) return;
+
+        if (!window.XLSX) {
+          showNotice('Excel 导出库未加载完成，请检查网络连接后重试。');
+          return;
+        }
+
+        const comp = getActiveCompany();
+        const wb = XLSX.utils.book_new();
+        const usedNames = new Set();
+
+        targets.forEach((emp, i) => {
+          const ws = buildOfficialEASheet(comp, emp);
+          let rawName = (emp.a1_nama || `EA_${i + 1}`).replace(/[\\/*?:[\]]/g, '').trim().slice(0, 28) || `EA_${i + 1}`;
+          let sheetName = rawName;
+          let n = 2;
+          while (usedNames.has(sheetName)) {
+            sheetName = rawName.slice(0, 25) + '_' + n++;
+          }
+          usedNames.add(sheetName);
+          XLSX.utils.book_append_sheet(wb, ws, sheetName);
+        });
+
+        const safeComp = (comp.name || 'Company').replace(/[\\/:*?"<>|]/g, '_');
+        const fileName = targets.length === 1
+          ? `EA_${(targets[0].a1_nama || 'Employee').replace(/[\\/:*?"<>|]/g, '_')}_${comp.tahun || ''}.xlsx`
+          : `EA_${safeComp}_${targets.length}人_${comp.tahun || ''}.xlsx`;
+
+        XLSX.writeFile(wb, fileName);
+      });
+
+      // ===== Download Excel Template =====
+      document.getElementById('btn-dl-template').addEventListener('click', () => {
+        if (!window.XLSX) {
+          showNotice('Excel 库未加载完成，请检查网络连接后重试。');
+          return;
+        }
+
+        const comp = getActiveCompany();
+        const wb = XLSX.utils.book_new();
+
+        // Sheet 1: Employees
+        const empHeaders = EXCEL_COLUMNS.map(c => c.header);
+        const wsEmp = XLSX.utils.aoa_to_sheet([empHeaders]);
+        wsEmp['!cols'] = empHeaders.map(h => ({ wch: Math.max(18, h.length + 2) }));
+        XLSX.utils.book_append_sheet(wb, wsEmp, 'Employees');
+
+        // Sheet 2: Company (optional)
+        const compHeaders = [
+          'Nama_Syarikat', 'No_Majikan_E', 'Tahun', 'Cawangan_LHDNM',
+          'Nama_Pegawai', 'Jawatan_Pegawai', 'Alamat_Baris_2',
+          'Alamat_Baris_3', 'Alamat_Baris_4', 'No_Telefon', 'Tarikh', 'Default_Kumpulan_Wang'
+        ];
+        const compRow = [
+          comp.addr1 || comp.name || '', comp.no_majikan || '', comp.tahun || '', comp.cawangan || '',
+          comp.nama_pegawai || '', comp.jawatan_pegawai || '', comp.addr2 || '',
+          comp.addr3 || '', comp.addr4 || '', comp.no_telefon || '', comp.tarikh || '', comp.default_kw || 'KWSP'
+        ];
+        const wsComp = XLSX.utils.aoa_to_sheet([compHeaders, compRow]);
+        wsComp['!cols'] = compHeaders.map(h => ({ wch: Math.max(18, h.length + 2) }));
+        XLSX.utils.book_append_sheet(wb, wsComp, 'Company');
+
+        XLSX.writeFile(wb, 'Borang_EA_Batch_Template.xlsx');
+      });
+
+      // ===== Upload Excel Batch Import =====
+      const excelInput = document.getElementById('excel-file-input');
+      document.getElementById('btn-upload-excel').addEventListener('click', () => {
+        excelInput.value = '';
+        excelInput.click();
+      });
+
+      excelInput.addEventListener('change', () => {
+        const file = excelInput.files && excelInput.files[0];
+        if (!file) return;
+        if (!window.XLSX) {
+          showNotice('Excel 解析库未加载完成，请检查网络连接后重试。');
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const data = new Uint8Array(ev.target.result);
+            const wb = XLSX.read(data, { type: 'array' });
+
+            // Parse Company sheet if present
+            const compSheetName = wb.SheetNames.find(n => n.toLowerCase().includes('company') || n.includes('公司'));
+            const comp = getActiveCompany();
+
+            if (compSheetName) {
+              const compRows = XLSX.utils.sheet_to_json(wb.Sheets[compSheetName], { defval: '' });
+              if (compRows.length > 0) {
+                const r = compRows[0];
+                if (r.Nama_Syarikat) { comp.name = String(r.Nama_Syarikat).trim(); comp.addr1 = comp.name; }
+                if (r.No_Majikan_E !== undefined && r.No_Majikan_E !== '') comp.no_majikan = String(r.No_Majikan_E).trim();
+                if (r.Tahun !== undefined && r.Tahun !== '') comp.tahun = String(r.Tahun).trim();
+                if (r.Cawangan_LHDNM !== undefined && r.Cawangan_LHDNM !== '') comp.cawangan = String(r.Cawangan_LHDNM).trim();
+                if (r.Nama_Pegawai !== undefined && r.Nama_Pegawai !== '') comp.nama_pegawai = String(r.Nama_Pegawai).trim();
+                if (r.Jawatan_Pegawai !== undefined && r.Jawatan_Pegawai !== '') comp.jawatan_pegawai = String(r.Jawatan_Pegawai).trim();
+                if (r.Alamat_Baris_2 !== undefined && r.Alamat_Baris_2 !== '') comp.addr2 = String(r.Alamat_Baris_2).trim();
+                if (r.Alamat_Baris_3 !== undefined && r.Alamat_Baris_3 !== '') comp.addr3 = String(r.Alamat_Baris_3).trim();
+                if (r.Alamat_Baris_4 !== undefined && r.Alamat_Baris_4 !== '') comp.addr4 = String(r.Alamat_Baris_4).trim();
+                if (r.No_Telefon !== undefined && r.No_Telefon !== '') comp.no_telefon = String(r.No_Telefon).trim();
+                if (r.Tarikh !== undefined && r.Tarikh !== '') comp.tarikh = formatExcelDate(r.Tarikh);
+                if (r.Default_Kumpulan_Wang !== undefined && r.Default_Kumpulan_Wang !== '') comp.default_kw = String(r.Default_Kumpulan_Wang).trim();
+              }
+            }
+
+            // Parse Employees sheet (first sheet or sheet named Employees)
+            const empSheetName = wb.SheetNames.find(n => n.toLowerCase().includes('employee') || n.includes('员工')) || wb.SheetNames[0];
+            const rawRows = XLSX.utils.sheet_to_json(wb.Sheets[empSheetName], { defval: '' });
+
+            const imported = [];
+            const DATE_FIELDS = ['a9a_mula', 'a9b_berhenti'];
+            rawRows.forEach(row => {
+              // Skip completely empty rows
+              const hasAny = Object.values(row).some(v => String(v).trim() !== '');
+              if (!hasAny) return;
+
+              const emp = createEmptyEmployee(comp.default_kw);
+              EXCEL_COLUMNS.forEach(col => {
+                let val = row[col.header];
+                if (val === undefined) {
+                  // Case-insensitive fallback match
+                  const foundKey = Object.keys(row).find(k => k.trim().toLowerCase() === col.header.toLowerCase());
+                  if (foundKey) val = row[foundKey];
+                }
+                if (val !== undefined && String(val).trim() !== '') {
+                  if (DATE_FIELDS.includes(col.key)) {
+                    emp[col.key] = formatExcelDate(val);
+                  } else {
+                    const s = String(val).trim();
+                    emp[col.key] = ALL_NUM_FIELDS.includes(col.key) ? formatMoney(s) : s;
+                  }
+                }
+              });
+              if (!emp.e1_nama_kw && comp.default_kw) emp.e1_nama_kw = comp.default_kw;
+              imported.push(emp);
+            });
+
+            if (!imported.length) {
+              showNotice('未在 Excel 文件中读取到员工数据，请确认使用本工具提供的模板并填入了至少一行员工记录。');
+              return;
+            }
+
+            const applyImport = (mode) => {
+              if (mode === 'replace') {
+                comp.employees = imported;
+              } else {
+                comp.employees = comp.employees.concat(imported);
+              }
+              state.activeEmployeeId = imported[0].id;
+              saveState();
+              renderAll();
+            };
+
+            if (comp.employees.length > 0) {
+              showDialog(
+                '导入方式',
+                `成功读取 ${imported.length} 位员工记录。当前公司已有 ${comp.employees.length} 位员工，请选择导入方式：`,
+                [
+                  { label: '取消' },
+                  { label: '追加到现有列表', onClick: () => applyImport('append') },
+                  { label: '覆盖现有列表', cls: 'btn-primary', onClick: () => applyImport('replace') }
+                ]
+              );
+            } else {
+              applyImport('replace');
+            }
+          } catch (err) {
+            showNotice('读取 Excel 文件失败：' + (err && err.message ? err.message : String(err)));
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      });
+
+      // ===== Employee Controls =====
+      document.getElementById('btn-add-emp').addEventListener('click', () => {
+        setInlineError('');
+        const comp = getActiveCompany();
+        const emp = createEmptyEmployee(comp.default_kw);
+        comp.employees.push(emp);
+        state.activeEmployeeId = emp.id;
+        saveState();
+        renderAll();
+        const nameInp = eaMount.querySelector('input[data-key="a1_nama"]');
+        if (nameInp) nameInp.focus();
+      });
+
+      chkSelectAll.addEventListener('change', () => {
+        const comp = getActiveCompany();
+        comp.employees.forEach(e => { e.checked = chkSelectAll.checked; });
+        saveState();
+        renderEmployeeList();
+      });
+
+      btnClearEmps.addEventListener('click', () => {
+        const comp = getActiveCompany();
+        showDialog('清空员工列表', `确定清空「${comp.name}」的全部 ${comp.employees.length} 位员工记录吗？`, [
+          { label: '取消' },
+          {
+            label: '全部清空',
+            cls: 'btn-danger',
+            onClick: () => {
+              comp.employees = [];
+              state.activeEmployeeId = null;
+              saveState();
+              renderAll();
+            }
+          }
+        ]);
+      });
+
+      // ===== Company Controls & Modal =====
+      const companyModal = document.getElementById('company-modal');
+      const companyModalTitle = document.getElementById('company-modal-title');
+      const companyForm = document.getElementById('company-form');
+      const companyFormErr = document.getElementById('company-form-err');
+      const btnDeleteCompany = document.getElementById('btn-delete-company');
+      let editingCompanyMode = 'edit'; // 'edit' | 'new'
+
+      function openCompanyModal(mode) {
+        editingCompanyMode = mode;
+        companyFormErr.classList.remove('show');
+        const c = mode === 'new' ? createEmptyCompany('') : getActiveCompany();
+        companyModalTitle.textContent = mode === 'new' ? '新建公司资料' : '编辑公司 / 雇主资料';
+        btnDeleteCompany.style.display = (mode === 'edit' && state.companies.length > 1) ? 'inline-flex' : 'none';
+
+        document.getElementById('c-name').value = mode === 'new' ? '' : (c.addr1 || c.name || '');
+        document.getElementById('c-no-majikan').value = c.no_majikan || '';
+        document.getElementById('c-tahun').value = c.tahun || '';
+        document.getElementById('c-cawangan').value = c.cawangan || '';
+        document.getElementById('c-tarikh').value = c.tarikh || '';
+        document.getElementById('c-pegawai').value = c.nama_pegawai || '';
+        document.getElementById('c-jawatan').value = c.jawatan_pegawai || '';
+        document.getElementById('c-addr2').value = c.addr2 || '';
+        document.getElementById('c-addr3').value = c.addr3 || '';
+        document.getElementById('c-addr4').value = c.addr4 || '';
+        document.getElementById('c-tel').value = c.no_telefon || '';
+        document.getElementById('c-default-kw').value = c.default_kw || 'KWSP';
+
+        companyModal.classList.add('open');
+        document.getElementById('c-name').focus();
+      }
+
+      function closeCompanyModal() {
+        companyModal.classList.remove('open');
+      }
+
+      companySelect.addEventListener('change', () => {
+        state.activeCompanyId = companySelect.value;
+        const comp = getActiveCompany();
+        state.activeEmployeeId = comp.employees[0] ? comp.employees[0].id : null;
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('btn-edit-company').addEventListener('click', () => openCompanyModal('edit'));
+      document.getElementById('btn-new-company').addEventListener('click', () => openCompanyModal('new'));
+      document.getElementById('btn-close-company-modal').addEventListener('click', closeCompanyModal);
+      document.getElementById('btn-cancel-company').addEventListener('click', closeCompanyModal);
+
+      companyForm.addEventListener('submit', ev => {
+        ev.preventDefault();
+        const nameVal = document.getElementById('c-name').value.trim();
+        if (!nameVal) {
+          companyFormErr.textContent = '请输入公司名称。';
+          companyFormErr.classList.add('show');
+          return;
+        }
+
+        let target;
+        if (editingCompanyMode === 'new') {
+          target = createEmptyCompany(nameVal);
+          state.companies.push(target);
+          state.activeCompanyId = target.id;
+          state.activeEmployeeId = null;
+        } else {
+          target = getActiveCompany();
+          target.name = nameVal;
+        }
+
+        target.addr1 = nameVal;
+        target.no_majikan = document.getElementById('c-no-majikan').value.trim();
+        target.tahun = document.getElementById('c-tahun').value.trim();
+        target.cawangan = document.getElementById('c-cawangan').value.trim();
+        target.tarikh = document.getElementById('c-tarikh').value.trim();
+        target.nama_pegawai = document.getElementById('c-pegawai').value.trim();
+        target.jawatan_pegawai = document.getElementById('c-jawatan').value.trim();
+        target.addr2 = document.getElementById('c-addr2').value.trim();
+        target.addr3 = document.getElementById('c-addr3').value.trim();
+        target.addr4 = document.getElementById('c-addr4').value.trim();
+        target.no_telefon = document.getElementById('c-tel').value.trim();
+        target.default_kw = document.getElementById('c-default-kw').value.trim();
+
+        saveState();
+        closeCompanyModal();
+        renderAll();
+      });
+
+      btnDeleteCompany.addEventListener('click', () => {
+        if (state.companies.length <= 1) return;
+        const comp = getActiveCompany();
+        showDialog('删除公司', `确定删除「${comp.name}」及其所有员工记录吗？`, [
+          { label: '取消' },
+          {
+            label: '删除',
+            cls: 'btn-danger',
+            onClick: () => {
+              state.companies = state.companies.filter(c => c.id !== comp.id);
+              state.activeCompanyId = state.companies[0].id;
+              const nextComp = getActiveCompany();
+              state.activeEmployeeId = nextComp.employees[0] ? nextComp.employees[0].id : null;
+              saveState();
+              closeCompanyModal();
+              renderAll();
+            }
+          }
+        ]);
+      });
+
+      // Init
+      loadState();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
